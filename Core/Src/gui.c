@@ -14,120 +14,138 @@
 #define LCD_WIDTH 400
 #define LCD_HEIGHT 240
 
-#define SCROLL_REGION_WIDTH  350
-#define SCROLL_GAP           70
-#define GUI_TEXT_MAX_LEN     128
 
-typedef struct {
-    char text[GUI_TEXT_MAX_LEN];
-    int16_t offset;
-    uint16_t text_width;
-    uint8_t active;
-} ScrollState;
-
-static ScrollState title_scroll = {0};
-static ScrollState artist_scroll = {0};
-
-
-bool GUI_IsScrolling(void)
+void TextWidget_Init(TextWidget *widget)
 {
-    return title_scroll.active || artist_scroll.active;
+    widget->text = "";
+    widget->scroll_offset = 0;
+    widget->text_width = 0;
+    widget->initialized = false;
 }
 
-
-static void DrawCenteredText(
-    u8g2_t *u8g2,
-    const char *text,
-    uint8_t y)
+void TextWidget_Update(TextWidget *widget, const char *text)
 {
-    uint16_t text_width = u8g2_GetStrWidth(u8g2, text);
-
-    uint16_t x = (LCD_WIDTH - text_width) / 2;
-
-    u8g2_DrawStr(u8g2, x, y, text);
-}
-
-
-static void DrawScrollingText(
-    u8g2_t *u8g2,
-    ScrollState *scroll,
-    const char *text,
-    uint8_t y)
-{
-    char new_text[GUI_TEXT_MAX_LEN];
-
     if (text == NULL) {
         text = "";
     }
 
-    snprintf(new_text, sizeof(new_text), "%s", text);
-
-    // Reset scrolling when the displayed text changes.
-    if (strcmp(scroll->text, new_text) != 0) {
-        snprintf(scroll->text, sizeof(scroll->text), "%s", new_text);
-
-        scroll->offset = 0;
-        scroll->text_width = u8g2_GetStrWidth(u8g2, scroll->text);
-        scroll->active = (scroll->text_width > SCROLL_REGION_WIDTH);
+    if (widget->text == NULL || strcmp(widget->text, text) != 0) {
+        widget->text = text;
+        widget->scroll_offset = 0;
+        widget->initialized = false;
     }
+}
 
-    uint16_t region_x = (LCD_WIDTH - SCROLL_REGION_WIDTH) / 2;
-
-    // Text fits: simply center it.
-    if (!scroll->active) {
-        uint16_t text_x =
-            region_x + (SCROLL_REGION_WIDTH - scroll->text_width) / 2;
-
-        u8g2_DrawStr(u8g2, text_x, y, scroll->text);
+void TextWidget_Advance(TextWidget *widget)
+{
+    if (widget->scroll_mode != TEXT_SCROLL_HORIZONTAL ||
+        widget->text_width <= widget->width) {
         return;
     }
 
-    // Text is wider than the available region: scroll it.
+    widget->scroll_offset += widget->scroll_speed;
+
+    uint16_t cycle_length =
+        widget->text_width + widget->scroll_gap;
+
+    if (widget->scroll_offset >= cycle_length) {
+        widget->scroll_offset -= cycle_length;
+    }
+}
+
+void TextWidget_Draw(u8g2_t *u8g2, TextWidget *widget)
+{
+    if (widget->text == NULL) {
+        return;
+    }
+
+    u8g2_SetFont(u8g2, widget->font);
+
+    // Calculate text width once per initialization/update.
+    if (!widget->initialized) {
+        widget->text_width = u8g2_GetStrWidth(u8g2, widget->text);
+        widget->initialized = true;
+    }
+
+    int16_t draw_x = (int16_t)widget->x;
+
+    // Text fits: apply alignment.
+    if (widget->text_width <= widget->width ||
+        widget->scroll_mode == TEXT_SCROLL_NONE) {
+
+        if (widget->text_width <= widget->width) {
+            if (widget->alignment == TEXT_ALIGN_CENTER) {
+                draw_x += ((int32_t)widget->width -
+                           widget->text_width) / 2;
+            }
+            else if (widget->alignment == TEXT_ALIGN_RIGHT) {
+                draw_x += (int32_t)widget->width -
+                          widget->text_width;
+            }
+        }
+
+        u8g2_DrawStr(u8g2, draw_x, widget->y, widget->text);
+        return;
+    }
+
+    // Text is wider than its region: scroll horizontally.
     u8g2_SetClipWindow(
         u8g2,
-        region_x,
-        0,
-        region_x + SCROLL_REGION_WIDTH - 1,
-        LCD_HEIGHT - 1
+        widget->x,
+        widget->y - u8g2_GetAscent(u8g2),
+        widget->x + widget->width - 1,
+        widget->y - u8g2_GetDescent(u8g2)
     );
 
-    // Draw first copy.
-    u8g2_DrawStr(
-        u8g2,
-        region_x - scroll->offset,
-        y,
-        scroll->text
-    );
+    uint32_t cycle_length =
+        (uint32_t)widget->text_width + widget->scroll_gap;
 
-    // Draw second copy immediately after the first.
-    u8g2_DrawStr(
-        u8g2,
-        region_x + scroll->text_width + SCROLL_GAP - scroll->offset,
-        y,
-        scroll->text
-    );
+    int32_t first_x = (int32_t)widget->x - widget->scroll_offset;
+    int32_t second_x = first_x + cycle_length;
+
+    u8g2_DrawStr(u8g2, first_x, widget->y, widget->text);
+    u8g2_DrawStr(u8g2, second_x, widget->y, widget->text);
 
     u8g2_SetMaxClipWindow(u8g2);
 }
 
+static TextWidget title_widget = {
+    .x = 25,
+    .y = 75,
+    .width = 350,
+    .font = u8g2_font_profont29_tr,
+    .alignment = TEXT_ALIGN_CENTER,
+    .scroll_mode = TEXT_SCROLL_HORIZONTAL,
+    .scroll_speed = 1,
+    .scroll_gap = 30
+};
 
-static void AdvanceScroll(ScrollState *scroll)
-{
-    if (!scroll->active) {
-        return;
-    }
+static TextWidget artist_widget = {
+    .x = 25,
+    .y = 108,
+    .width = 350,
+    .font = u8g2_font_profont22_tr,
+    .alignment = TEXT_ALIGN_CENTER,
+    .scroll_mode = TEXT_SCROLL_HORIZONTAL,
+    .scroll_speed = 1,
+    .scroll_gap = 30
+};
 
-    scroll->offset++;
-
-    if (scroll->offset >= scroll->text_width + SCROLL_GAP) {
-        scroll->offset = 0;
-    }
-}
 
 void GUI_AdvanceAnimations(void)
 {
-    AdvanceScroll(&title_scroll);
-    AdvanceScroll(&artist_scroll);
+	TextWidget_Advance(&title_widget);
+	TextWidget_Advance(&artist_widget);
+}
+
+bool GUI_IsScrolling(void)
+{
+    return
+        (title_widget.scroll_mode == TEXT_SCROLL_HORIZONTAL &&
+         title_widget.text_width > title_widget.width) ||
+
+        (artist_widget.scroll_mode == TEXT_SCROLL_HORIZONTAL &&
+         artist_widget.text_width > artist_widget.width);
 }
 
 static void DrawSongInformation(
@@ -157,16 +175,17 @@ static void DrawSongInformation(
     );
 
     // song title
-    u8g2_SetFont(u8g2, u8g2_font_profont29_tr);
 //    u8g2_DrawStr(u8g2, 123, 75, state->song_title);
-    DrawScrollingText(u8g2, &title_scroll, state->song_title, 75);
+    TextWidget_Update(&title_widget, state->song_title);
+    TextWidget_Draw(u8g2, &title_widget);
 
     // song artist
-    u8g2_SetFont(u8g2, u8g2_font_profont22_tr);
 //    u8g2_DrawStr(u8g2, 133, 108, state->song_artist);
-    DrawScrollingText(u8g2, &artist_scroll, state->song_artist, 108);
+    TextWidget_Update(&artist_widget, state->song_artist);
+	TextWidget_Draw(u8g2, &artist_widget);
 
     // song timer
+	u8g2_SetFont(u8g2, u8g2_font_profont22_tr);
     u8g2_DrawStr(u8g2, 135, 166, time_string);
 }
 
