@@ -14,6 +14,108 @@
 #define LCD_WIDTH 400
 #define LCD_HEIGHT 240
 
+#define MENU_VISIBLE_ITEMS 6
+#define MENU_ITEM_X        26
+#define MENU_ITEM_Y        50
+#define MENU_ITEM_SPACING  30
+#define MENU_ITEM_WIDTH    348
+
+static GUIScreen active_screen = GUI_SCREEN_MENU;
+
+
+/*
+ * widgets
+ */
+
+static TextWidget title_widget = {
+    .x = 25,
+    .y = 75,
+    .width = 350,
+    .font = u8g2_font_profont29_tr,
+    .alignment = TEXT_ALIGN_CENTER,
+    .scroll_mode = TEXT_SCROLL_HORIZONTAL,
+    .scroll_speed = 1,
+    .scroll_gap = 30
+};
+
+static TextWidget artist_widget = {
+    .x = 25,
+    .y = 108,
+    .width = 350,
+    .font = u8g2_font_profont22_tr,
+    .alignment = TEXT_ALIGN_CENTER,
+    .scroll_mode = TEXT_SCROLL_HORIZONTAL,
+    .scroll_speed = 1,
+    .scroll_gap = 30
+};
+
+static TextWidget menu_widgets[MENU_VISIBLE_ITEMS] = {
+    {
+        .x = MENU_ITEM_X,
+        .y = MENU_ITEM_Y,
+        .width = MENU_ITEM_WIDTH,
+        .font = u8g2_font_profont22_tr,
+        .alignment = TEXT_ALIGN_LEFT,
+        .scroll_mode = TEXT_SCROLL_NONE,
+        .scroll_speed = 1,
+        .scroll_gap = 30
+    },
+    {
+        .x = MENU_ITEM_X,
+        .y = MENU_ITEM_Y + MENU_ITEM_SPACING,
+        .width = MENU_ITEM_WIDTH,
+        .font = u8g2_font_profont22_tr,
+        .alignment = TEXT_ALIGN_LEFT,
+        .scroll_mode = TEXT_SCROLL_NONE,
+        .scroll_speed = 1,
+        .scroll_gap = 30
+    },
+    {
+        .x = MENU_ITEM_X,
+        .y = MENU_ITEM_Y + MENU_ITEM_SPACING * 2,
+        .width = MENU_ITEM_WIDTH,
+        .font = u8g2_font_profont22_tr,
+        .alignment = TEXT_ALIGN_LEFT,
+        .scroll_mode = TEXT_SCROLL_NONE,
+        .scroll_speed = 1,
+        .scroll_gap = 30
+    },
+    {
+        .x = MENU_ITEM_X,
+        .y = MENU_ITEM_Y + MENU_ITEM_SPACING * 3,
+        .width = MENU_ITEM_WIDTH,
+        .font = u8g2_font_profont22_tr,
+        .alignment = TEXT_ALIGN_LEFT,
+        .scroll_mode = TEXT_SCROLL_NONE,
+        .scroll_speed = 1,
+        .scroll_gap = 30
+    },
+    {
+        .x = MENU_ITEM_X,
+        .y = MENU_ITEM_Y + MENU_ITEM_SPACING * 4,
+        .width = MENU_ITEM_WIDTH,
+        .font = u8g2_font_profont22_tr,
+        .alignment = TEXT_ALIGN_LEFT,
+        .scroll_mode = TEXT_SCROLL_NONE,
+        .scroll_speed = 1,
+        .scroll_gap = 30
+    },
+    {
+        .x = MENU_ITEM_X,
+        .y = MENU_ITEM_Y + MENU_ITEM_SPACING * 5,
+        .width = MENU_ITEM_WIDTH,
+        .font = u8g2_font_profont22_tr,
+        .alignment = TEXT_ALIGN_LEFT,
+        .scroll_mode = TEXT_SCROLL_NONE,
+        .scroll_speed = 1,
+        .scroll_gap = 30
+    }
+};
+
+
+/*
+ * widget funcs
+ */
 
 void TextWidget_Init(TextWidget *widget)
 {
@@ -67,28 +169,6 @@ void TextWidget_Draw(u8g2_t *u8g2, TextWidget *widget)
         widget->initialized = true;
     }
 
-    int16_t draw_x = (int16_t)widget->x;
-
-    // Text fits: apply alignment.
-    if (widget->text_width <= widget->width ||
-        widget->scroll_mode == TEXT_SCROLL_NONE) {
-
-        if (widget->text_width <= widget->width) {
-            if (widget->alignment == TEXT_ALIGN_CENTER) {
-                draw_x += ((int32_t)widget->width -
-                           widget->text_width) / 2;
-            }
-            else if (widget->alignment == TEXT_ALIGN_RIGHT) {
-                draw_x += (int32_t)widget->width -
-                          widget->text_width;
-            }
-        }
-
-        u8g2_DrawStr(u8g2, draw_x, widget->y, widget->text);
-        return;
-    }
-
-    // Text is wider than its region: scroll horizontally.
     u8g2_SetClipWindow(
         u8g2,
         widget->x,
@@ -97,57 +177,50 @@ void TextWidget_Draw(u8g2_t *u8g2, TextWidget *widget)
         widget->y - u8g2_GetDescent(u8g2)
     );
 
-    uint32_t cycle_length =
-        (uint32_t)widget->text_width + widget->scroll_gap;
+    // Text fits: apply alignment.
+    if (widget->text_width <= widget->width) {
+        // Text fits: draw normally with alignment.
+        int16_t x = widget->x;
 
-    int32_t first_x = (int32_t)widget->x - widget->scroll_offset;
-    int32_t second_x = first_x + cycle_length;
+        if (widget->alignment == TEXT_ALIGN_CENTER) {
+            x += (widget->width - widget->text_width) / 2;
+        }
+        else if (widget->alignment == TEXT_ALIGN_RIGHT) {
+            x += widget->width - widget->text_width;
+        }
 
-    u8g2_DrawStr(u8g2, first_x, widget->y, widget->text);
-    u8g2_DrawStr(u8g2, second_x, widget->y, widget->text);
+        u8g2_DrawStr(u8g2, x, widget->y, widget->text);
+    }
+
+    else if (widget->scroll_mode == TEXT_SCROLL_HORIZONTAL) {
+        // Text is too long: scroll it.
+        int16_t x = widget->x - widget->scroll_offset;
+
+        u8g2_DrawStr(u8g2, x, widget->y, widget->text);
+
+        // Draw second copy for seamless scrolling.
+        u8g2_DrawStr(
+            u8g2,
+            x + widget->text_width + widget->scroll_gap,
+            widget->y,
+            widget->text
+        );
+    }
+
+    else {
+        // Text is too long but should not scroll.
+        // It will be clipped at the widget's right boundary.
+        u8g2_DrawStr(u8g2, widget->x, widget->y, widget->text);
+    }
 
     u8g2_SetMaxClipWindow(u8g2);
 }
 
-static TextWidget title_widget = {
-    .x = 25,
-    .y = 75,
-    .width = 350,
-    .font = u8g2_font_profont29_tr,
-    .alignment = TEXT_ALIGN_CENTER,
-    .scroll_mode = TEXT_SCROLL_HORIZONTAL,
-    .scroll_speed = 1,
-    .scroll_gap = 30
-};
-
-static TextWidget artist_widget = {
-    .x = 25,
-    .y = 108,
-    .width = 350,
-    .font = u8g2_font_profont22_tr,
-    .alignment = TEXT_ALIGN_CENTER,
-    .scroll_mode = TEXT_SCROLL_HORIZONTAL,
-    .scroll_speed = 1,
-    .scroll_gap = 30
-};
 
 
-void GUI_AdvanceAnimations(void)
-{
-	TextWidget_Advance(&title_widget);
-	TextWidget_Advance(&artist_widget);
-}
-
-bool GUI_IsScrolling(void)
-{
-    return
-        (title_widget.scroll_mode == TEXT_SCROLL_HORIZONTAL &&
-         title_widget.text_width > title_widget.width) ||
-
-        (artist_widget.scroll_mode == TEXT_SCROLL_HORIZONTAL &&
-         artist_widget.text_width > artist_widget.width);
-}
-
+/*
+ * playback GUI
+ */
 static void DrawSongInformation(
     u8g2_t *u8g2,
     const DisplayState *state)
@@ -222,84 +295,162 @@ static void DrawProgressBar(
 	u8g2_DrawBox(u8g2, 71, 130, 71, 7);
 }
 
-void GUIRender(
-	u8g2_t *u8g2,
-    const DisplayState *state) {
-	DrawSongInformation(u8g2, state);
-	DrawPlaybackControls(u8g2, state);
-	DrawVolumeControls(u8g2, state);
-	DrawProgressBar(u8g2, state);
+
+/*
+ * menu GUI
+ */
+
+static void DrawMenu(u8g2_t *u8g2, const DisplayState *state)
+{
+    u8g2_SetBitmapMode(u8g2, 1);
+    u8g2_SetFontMode(u8g2, 1);
+
+    if (state->menu_item_count == 0 ||
+        state->menu_items == NULL) {
+        return;
+    }
+
+    // Determine the first visible menu item.
+    uint16_t first_visible = 0;
+
+    if (state->menu_selected_index >= MENU_VISIBLE_ITEMS) {
+        first_visible =
+            state->menu_selected_index - MENU_VISIBLE_ITEMS + 1;
+    }
+
+    // Keep the last page aligned with the end of the list.
+    if (first_visible + MENU_VISIBLE_ITEMS > state->menu_item_count) {
+        first_visible =
+            state->menu_item_count > MENU_VISIBLE_ITEMS
+            ? state->menu_item_count - MENU_VISIBLE_ITEMS
+            : 0;
+    }
+
+    // Determine which visible row is selected.
+    uint16_t selected_row =
+        state->menu_selected_index - first_visible;
+
+    // Update and draw the visible menu entries.
+    for (uint16_t i = 0; i < MENU_VISIBLE_ITEMS; i++) {
+
+        uint16_t item_index = first_visible + i;
+
+        if (item_index < state->menu_item_count) {
+
+            TextWidget *widget = &menu_widgets[i];
+
+            TextWidget_Update(widget, state->menu_items[item_index]);
+
+            // Only scroll the selected item.
+            TextScrollMode scroll_mode =
+                (i == selected_row)
+                ? TEXT_SCROLL_HORIZONTAL
+                : TEXT_SCROLL_NONE;
+
+            if (widget->scroll_mode != scroll_mode) {
+                widget->scroll_mode = scroll_mode;
+                widget->scroll_offset = 0;
+            }
+
+            TextWidget_Draw(u8g2, widget);
+        }
+        else {
+            TextWidget_Update(&menu_widgets[i], "");
+        }
+    }
+
+    // Selection box.
+    uint16_t selection_y = 29 + selected_row * MENU_ITEM_SPACING;
+
+    u8g2_DrawRFrame(u8g2, 15, selection_y, 370, 30, 5);
+    u8g2_DrawRFrame(u8g2, 16, selection_y + 1, 368, 28, 5);
+
+    // Fill selection box gaps.
+    u8g2_DrawXBM(u8g2, 16, selection_y + 1, 3, 28, image_paint_29_bits);
+
+    u8g2_DrawXBM(u8g2, 381, selection_y + 1, 3, 28, image_paint_30_bits);
+
+    // Scroll indicators.
+    if (first_visible > 0) {
+        u8g2_DrawXBM(
+            u8g2, 186, 7,
+            26, 15, image_ButtonUp_bits
+        );
+    }
+
+    if (first_visible + MENU_VISIBLE_ITEMS < state->menu_item_count) {
+        u8g2_DrawXBM(
+            u8g2, 187, 219,
+            26, 15, image_ButtonDown_bits
+        );
+    }
 }
 
 
-// playback
+/*
+ * public functions
+ */
+void GUI_AdvanceAnimations(void)
+{
+    switch (active_screen) {
 
-//void DrawPlayback(void) {
-//	u8g2_SetBitmapMode(&u8g2, 1);
-//	u8g2_SetFontMode(&u8g2, 1);
-//
-//	// Volup
-//	u8g2_DrawXBM(&u8g2, 283, 11, 29, 22, image_Volup_bits);
-//	// Voldwn
-//	u8g2_DrawXBM(&u8g2, 324, 11, 22, 22, image_Voldwn_bits);
-//	// Voldwn
-//	u8g2_DrawXBM(&u8g2, 358, 11, 22, 22, image_Voloff_bits);
-//	// next
-//	u8g2_DrawXBM(&u8g2, 233, 184, 29, 30, image_next_bits);
-//	// prev
-//	u8g2_DrawXBM(&u8g2, 137, 184, 29, 30, image_prev_bits);
-//	// pause
-//	u8g2_DrawXBM(&u8g2, 186, 184, 29, 30, image_pause_bits);
-//	// song duration bar
-//	u8g2_DrawFrame(&u8g2, 70, 129, 260, 8);
-//	// song progress bar
-//	u8g2_DrawBox(&u8g2, 71, 130, 71, 7);
-//	// song title
-//	u8g2_SetFont(&u8g2, u8g2_font_profont29_tr);
-//	u8g2_DrawStr(&u8g2, 123, 75, "Song Title");
-//	// song artist
-//	u8g2_SetFont(&u8g2, u8g2_font_profont22_tr);
-//	u8g2_DrawStr(&u8g2, 133, 108, "Song Artist");
-//	// song timer
-//	u8g2_DrawStr(&u8g2, 135, 166, "0:41 / 3:04");
-//	// volume bar
-//	u8g2_DrawFrame(&u8g2, 383, 60, 7, 112);
-//	// current volume
-//	u8g2_DrawBox(&u8g2, 383, 134, 6, 38);
-//	u8g2_SendBuffer(&u8g2);
-//}
+    case GUI_SCREEN_PLAYBACK:
+        TextWidget_Advance(&title_widget);
+        TextWidget_Advance(&artist_widget);
+        break;
 
+    case GUI_SCREEN_MENU:
+        for (uint16_t i = 0; i < MENU_VISIBLE_ITEMS; i++) {
+            TextWidget_Advance(&menu_widgets[i]);
+        }
+        break;
 
-// menu
+    }
+}
 
-//void DrawMenu(void) {
-//	u8g2_SetBitmapMode(&u8g2, 1);
-//	u8g2_SetFontMode(&u8g2, 1);
-//
-//	// string 17
-//	u8g2_SetFont(&u8g2, u8g2_font_profont22_tr);
-//	u8g2_DrawStr(&u8g2, 25, 50, "Song1.mp3");
-//	// string 17
-//	u8g2_DrawStr(&u8g2, 26, 80, "Song2.mp3");
-//	// string 17
-//	u8g2_DrawStr(&u8g2, 26, 110, "Song3.mp3");
-//	// string 17
-//	u8g2_DrawStr(&u8g2, 26, 140, "Song4.mp3");
-//	// string 17
-//	u8g2_DrawStr(&u8g2, 26, 170, "Song5.mp3");
-//	// string 17
-//	u8g2_DrawStr(&u8g2, 26, 200, "Song6.mp3");
-//	// rect 23
-//	u8g2_DrawRFrame(&u8g2, 15, 119, 370, 30, 5);
-//	// ButtonUp
-//	u8g2_DrawXBM(&u8g2, 186, 7, 26, 15, image_ButtonUp_bits);
-//	// ButtonDown
-//	u8g2_DrawXBM(&u8g2, 187, 219, 26, 15, image_ButtonDown_bits);
-//	// rect 23
-//	u8g2_DrawRFrame(&u8g2, 16, 120, 368, 28, 5);
-//	// paint 29
-//	u8g2_DrawXBM(&u8g2, 16, 120, 3, 28, image_paint_29_bits);
-//	// paint 30
-//	u8g2_DrawXBM(&u8g2, 381, 120, 3, 28, image_paint_30_bits);
-//	u8g2_SendBuffer(&u8g2);
-//}
+bool GUI_IsScrolling(void)
+{
+    switch (active_screen) {
+
+    case GUI_SCREEN_PLAYBACK:
+        return
+            (title_widget.scroll_mode == TEXT_SCROLL_HORIZONTAL &&
+             title_widget.text_width > title_widget.width) ||
+
+            (artist_widget.scroll_mode == TEXT_SCROLL_HORIZONTAL &&
+             artist_widget.text_width > artist_widget.width);
+
+    case GUI_SCREEN_MENU:
+        for (uint16_t i = 0; i < MENU_VISIBLE_ITEMS; i++) {
+            if (menu_widgets[i].scroll_mode == TEXT_SCROLL_HORIZONTAL &&
+                menu_widgets[i].text_width > menu_widgets[i].width) {
+                return true;
+            }
+        }
+        break;
+
+    }
+
+    return false;
+}
+
+void GUIRender(u8g2_t *u8g2, const DisplayState *state)
+{
+    active_screen = state->screen;
+
+    switch (state->screen) {
+
+    case GUI_SCREEN_PLAYBACK:
+        DrawSongInformation(u8g2, state);
+        DrawPlaybackControls(u8g2, state);
+        DrawVolumeControls(u8g2, state);
+        DrawProgressBar(u8g2, state);
+        break;
+
+    case GUI_SCREEN_MENU:
+        DrawMenu(u8g2, state);
+        break;
+
+    }
+}
+

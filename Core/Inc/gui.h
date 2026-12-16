@@ -14,6 +14,12 @@
 
 
 typedef enum {
+    GUI_SCREEN_PLAYBACK,
+    GUI_SCREEN_MENU
+} GUIScreen;
+
+
+typedef enum {
     TEXT_ALIGN_LEFT,
     TEXT_ALIGN_CENTER,
     TEXT_ALIGN_RIGHT
@@ -51,14 +57,22 @@ typedef struct {
 
 
 typedef struct {
+    // Current screen
+    GUIScreen screen;
+
+    // Playback information
     const char *song_title;
     const char *song_artist;
-
     uint32_t elapsed_seconds;
     uint32_t duration_seconds;
-
     uint8_t volume;
     bool is_playing;
+
+    // Menu information
+    const char *const *menu_items;
+    uint16_t menu_item_count;
+    uint16_t menu_selected_index;
+
 } DisplayState;
 
 

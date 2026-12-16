@@ -24,7 +24,7 @@ uint8_t u8x8_gpio_and_delay(u8x8_t *u8x8, uint8_t msg, uint8_t arg_int, void *ar
 	  break;
 
 	case U8X8_MSG_GPIO_CS:
-	  HAL_GPIO_WritePin(CS_GPIO_Port, CS_Pin, arg_int);
+	  HAL_GPIO_WritePin(DISP_CS_GPIO_Port, DISP_CS_Pin, arg_int);
 	  break;
 
 	}
@@ -42,10 +42,10 @@ uint8_t u8x8_spi(u8x8_t *u8x8, uint8_t msg, uint8_t arg_int, void *arg_ptr)
 		}
 		break;
 	case U8X8_MSG_BYTE_START_TRANSFER:
-		HAL_GPIO_WritePin(CS_GPIO_Port, CS_Pin, GPIO_PIN_SET);
+		HAL_GPIO_WritePin(DISP_CS_GPIO_Port, DISP_CS_Pin, GPIO_PIN_SET);
 		break;
 	case U8X8_MSG_BYTE_END_TRANSFER:
-		HAL_GPIO_WritePin(CS_GPIO_Port, CS_Pin, GPIO_PIN_RESET);
+		HAL_GPIO_WritePin(DISP_CS_GPIO_Port, DISP_CS_Pin, GPIO_PIN_RESET);
 		break;
 	default:
 		return 0;

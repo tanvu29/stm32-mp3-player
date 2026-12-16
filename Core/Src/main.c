@@ -18,6 +18,7 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
+#include "cmsis_os.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
@@ -68,7 +69,18 @@ static void MX_TIM3_Init(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-
+static const char *const test_songs[] = {
+    "Wave - Antonio Carlos Jobim.mp3",
+    "Mexican Dream - Piero Piccioni.mp3",
+    "These Foolish Things - Ella Fitzgerald.mp3",
+    "Song4.mp3",
+    "Song5.mp3",
+    "Song6.mp3",
+    "Song7.mp3",
+    "Song8.mp3",
+    "Song9.mp3",
+    "Song10.mp3"
+};
 
 /* USER CODE END 0 */
 
@@ -110,31 +122,26 @@ int main(void)
   display_state_mutex = xSemaphoreCreateMutex();
 
   display_state = (DisplayState) {
-      .song_title = "These Foolish Things Remind Me of You",
+	  .screen = GUI_SCREEN_MENU, // current screen
+
+	  // playback screen
+	  .song_title = "These Foolish Things Remind Me of You",
       .song_artist = "Ella Fitzgerald",
       .elapsed_seconds = 0,
       .duration_seconds = 184,
       .volume = 15,
-      .is_playing = 1
+      .is_playing = true,
+
+	  // menu screen
+      .menu_items = test_songs,
+      .menu_item_count = sizeof(test_songs) / sizeof(test_songs[0]),
+      .menu_selected_index = 0
   };
 
-  xTaskCreate(
-        DisplayTask,
-        "Display",
-        1024,
-        NULL,
-        2,
-        NULL
-    );
+  xTaskCreate(DisplayTask, "Display", 1024, NULL, 2, NULL);
 
   vTaskStartScheduler();
 
-//  u8g2_DrawStr(&u8g2, 0, 15, "helllooooo");
-
-//  u8g2_SetFont(&lcd, u8g2_font_cu12_t_symbols);
-//  u8g2_DrawGlyph(&lcd, 40, 50, 0x2126);
-
-//  u8g2_SendBuffer(&u8g2);
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -307,10 +314,10 @@ static void MX_GPIO_Init(void)
   __HAL_RCC_GPIOC_CLK_ENABLE();
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(GPIOA, CS_Pin|DISP_Pin, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(GPIOA, DISP_CS_Pin|DISP_EN_Pin, GPIO_PIN_RESET);
 
-  /*Configure GPIO pins : CS_Pin DISP_Pin */
-  GPIO_InitStruct.Pin = CS_Pin|DISP_Pin;
+  /*Configure GPIO pins : DISP_CS_Pin DISP_EN_Pin */
+  GPIO_InitStruct.Pin = DISP_CS_Pin|DISP_EN_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
