@@ -18,7 +18,6 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
-#include "cmsis_os.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
@@ -69,6 +68,8 @@ static void MX_TIM3_Init(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+TaskHandle_t display_task_handle;
+
 static const char *const test_songs[] = {
     "Wave - Antonio Carlos Jobim.mp3",
     "Mexican Dream - Piero Piccioni.mp3",
@@ -81,6 +82,49 @@ static const char *const test_songs[] = {
     "Song9.mp3",
     "Song10.mp3"
 };
+
+#define SIM_DURATION_SECONDS 184
+#define SIM_VOLUME_MAX       21
+
+static void SimulationTask(void *argument)
+{
+    int32_t elapsed = 0;
+    int32_t volume = 0;
+    int32_t volume_direction = 1;
+
+    for (;;) {
+
+        elapsed++;
+
+        if (elapsed >= SIM_DURATION_SECONDS) {
+            elapsed = 0;
+        }
+
+        volume += volume_direction;
+
+        if (volume >= SIM_VOLUME_MAX) {
+            volume = SIM_VOLUME_MAX;
+            volume_direction = -1;
+        }
+        else if (volume <= 0) {
+            volume = 0;
+            volume_direction = 1;
+        }
+
+
+        if (xSemaphoreTake(display_state_mutex, portMAX_DELAY) == pdTRUE) {
+
+            display_state.elapsed_seconds = elapsed;
+            display_state.volume = volume;
+
+            xSemaphoreGive(display_state_mutex);
+        }
+
+        xTaskNotifyGive(display_task_handle);
+
+        vTaskDelay(pdMS_TO_TICKS(500));
+    }
+}
 
 /* USER CODE END 0 */
 
@@ -122,14 +166,14 @@ int main(void)
   display_state_mutex = xSemaphoreCreateMutex();
 
   display_state = (DisplayState) {
-	  .screen = GUI_SCREEN_MENU, // current screen
+	  .screen = GUI_SCREEN_PLAYBACK, // current screen
 
 	  // playback screen
 	  .song_title = "These Foolish Things Remind Me of You",
       .song_artist = "Ella Fitzgerald",
       .elapsed_seconds = 0,
       .duration_seconds = 184,
-      .volume = 15,
+      .volume = 0,
       .is_playing = true,
 
 	  // menu screen
@@ -138,7 +182,8 @@ int main(void)
       .menu_selected_index = 0
   };
 
-  xTaskCreate(DisplayTask, "Display", 1024, NULL, 2, NULL);
+  xTaskCreate(DisplayTask, "Display", 1024, NULL, 2, &display_task_handle);
+  xTaskCreate(SimulationTask, "Simulation", 1024, NULL, 1, NULL);
 
   vTaskStartScheduler();
 

@@ -57,9 +57,11 @@ void Display_Render(const DisplayState *state)
 {
     u8g2_ClearBuffer(&u8g2);
 
+    // draw white background
     u8g2_SetDrawColor(&u8g2, 1);
     u8g2_DrawBox(&u8g2, 0, 0, LCD_WIDTH, LCD_HEIGHT);
 
+    // draw black text
     u8g2_SetDrawColor(&u8g2, 0);
 
     GUIRender(&u8g2, state);
@@ -76,7 +78,6 @@ void DisplayTask(void *argument)
         xSemaphoreGive(display_state_mutex);
     }
 
-    // Initialize GUI scrolling state and draw the first frame.
     Display_Render(&state_snapshot);
 
     for (;;) {

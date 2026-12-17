@@ -247,13 +247,9 @@ static void DrawSongInformation(
         (unsigned long)duration_sec
     );
 
-    // song title
-//    u8g2_DrawStr(u8g2, 123, 75, state->song_title);
     TextWidget_Update(&title_widget, state->song_title);
     TextWidget_Draw(u8g2, &title_widget);
 
-    // song artist
-//    u8g2_DrawStr(u8g2, 133, 108, state->song_artist);
     TextWidget_Update(&artist_widget, state->song_artist);
 	TextWidget_Draw(u8g2, &artist_widget);
 
@@ -265,7 +261,8 @@ static void DrawSongInformation(
 
 static void DrawPlaybackControls(
     u8g2_t *u8g2,
-    const DisplayState *state) {
+    const DisplayState *state)
+{
 	// next
 	u8g2_DrawXBM(u8g2, 233, 184, 29, 30, image_next_bits);
 
@@ -277,24 +274,103 @@ static void DrawPlaybackControls(
 }
 
 
-static void DrawVolumeControls(
-    u8g2_t *u8g2,
-    const DisplayState *state) {
-	// volume bar
-	u8g2_DrawFrame(u8g2, 383, 60, 7, 112);
-	// current volume
-	u8g2_DrawBox(u8g2, 383, 134, 6, 38);
-}
+
+//static void DrawProgressBar(
+//    u8g2_t *u8g2,
+//    const DisplayState *state) {
+//	// song duration bar
+//	u8g2_DrawRFrame(&u8g2, 70, 129, 260, 8, 3);
+//	// song progress bar
+//	u8g2_DrawRBox(&u8g2, 70, 129, 72, 8, 3);
+//}
 
 static void DrawProgressBar(
     u8g2_t *u8g2,
-    const DisplayState *state) {
-	// song duration bar
-	u8g2_DrawFrame(u8g2, 70, 129, 260, 8);
-	// song progress bar
-	u8g2_DrawBox(u8g2, 71, 130, 71, 7);
+    const DisplayState *state)
+{
+    #define PROGRESS_X       70
+    #define PROGRESS_Y       129
+    #define PROGRESS_WIDTH   260
+    #define PROGRESS_HEIGHT  8
+
+    // Draw the outline.
+    u8g2_DrawFrame(
+        u8g2,
+        PROGRESS_X,
+        PROGRESS_Y,
+        PROGRESS_WIDTH,
+        PROGRESS_HEIGHT
+    );
+
+    // Avoid division by zero.
+    if (state->duration_seconds == 0) {
+        return;
+    }
+
+    // Clamp elapsed time to the song duration.
+    uint32_t elapsed = state->elapsed_seconds;
+
+    if (elapsed > state->duration_seconds) {
+        elapsed = state->duration_seconds;
+    }
+
+    // Calculate the filled width.
+    uint16_t fill_width = (uint32_t)PROGRESS_WIDTH * elapsed / state->duration_seconds;
+
+    // Draw the filled portion.
+    if (fill_width > 0) {
+        u8g2_DrawBox(u8g2, PROGRESS_X, PROGRESS_Y, fill_width, PROGRESS_HEIGHT);
+    }
 }
 
+
+//static void DrawVolumeControls(
+//    u8g2_t *u8g2,
+//    const DisplayState *state) {
+//	// volume bar
+//	u8g2_DrawRFrame(&u8g2, 383, 60, 7, 112, 3);
+//	// current volume
+//	u8g2_DrawRBox(&u8g2, 383, 143, 7, 29, 3);
+//}
+
+static void DrawVolumeControls(
+    u8g2_t *u8g2,
+    const DisplayState *state)
+{
+    #define VOLUME_X       383
+    #define VOLUME_Y       60
+    #define VOLUME_WIDTH   7
+    #define VOLUME_HEIGHT  112
+
+    #define VOLUME_MAX     21
+
+    // Draw the outline.
+    u8g2_DrawFrame(
+        u8g2,
+        VOLUME_X,
+        VOLUME_Y,
+        VOLUME_WIDTH,
+        VOLUME_HEIGHT
+    );
+
+    // Clamp volume to the valid range.
+    uint8_t volume = state->volume;
+
+    if (volume > VOLUME_MAX) {
+        volume = VOLUME_MAX;
+    }
+
+    // Calculate filled height.
+    uint16_t fill_height = (uint32_t)VOLUME_HEIGHT * volume / VOLUME_MAX;
+
+    // Calculate the starting Y coordinate.
+    uint16_t fill_y = VOLUME_Y + VOLUME_HEIGHT - fill_height;
+
+    // Draw from the bottom upward.
+    if (fill_height > 0) {
+        u8g2_DrawBox(u8g2, VOLUME_X, fill_y, VOLUME_WIDTH, fill_height);
+    }
+}
 
 /*
  * menu GUI

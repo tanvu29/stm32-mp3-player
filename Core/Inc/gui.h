@@ -86,7 +86,5 @@ void GUI_AdvanceAnimations(void);
 bool GUI_IsScrolling(void);
 void GUIRender(u8g2_t *u8g2, const DisplayState *state);
 
-//void DrawPlayback(void);
-//void DrawMenu(void);
 
 #endif /* INC_GUI_H_ */
