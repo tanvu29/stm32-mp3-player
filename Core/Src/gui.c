@@ -1,8 +1,9 @@
 /*
  * gui.c
  *
- *  Created on: Dec 15, 2026
- *      Author: tanvu
+ *  The role of gui is to tell the display what content it should render.
+ *  It is responsible for drawing all of the visual elements like text
+ *  widgets, icons, and shapes to the framebuffer.
  */
 
 #include "gui.h"
@@ -24,7 +25,7 @@ static GUIScreen active_screen = GUI_SCREEN_MENU;
 
 
 /*
- * widgets
+ * make custom text widgets for title, artist, and menu
  */
 
 static TextWidget title_widget = {
@@ -114,7 +115,7 @@ static TextWidget menu_widgets[MENU_VISIBLE_ITEMS] = {
 
 
 /*
- * widget funcs
+ * text widget funcs
  */
 
 void TextWidget_Init(TextWidget *widget)
@@ -147,8 +148,7 @@ void TextWidget_Advance(TextWidget *widget)
 
     widget->scroll_offset += widget->scroll_speed;
 
-    uint16_t cycle_length =
-        widget->text_width + widget->scroll_gap;
+    uint16_t cycle_length = widget->text_width + widget->scroll_gap;
 
     if (widget->scroll_offset >= cycle_length) {
         widget->scroll_offset -= cycle_length;
@@ -217,7 +217,6 @@ void TextWidget_Draw(u8g2_t *u8g2, TextWidget *widget)
 }
 
 
-
 /*
  * playback GUI
  */
@@ -270,19 +269,10 @@ static void DrawPlaybackControls(
 	u8g2_DrawXBM(u8g2, 137, 184, 29, 30, image_prev_bits);
 
 	// play/pause
-	u8g2_DrawXBM(u8g2, 186, 184, 29, 30, image_pause_bits);
+	u8g2_DrawXBM(u8g2, 186, 184, 29, 30,
+	             state->is_playing ? image_pause_bits : image_play_bits);
 }
 
-
-
-//static void DrawProgressBar(
-//    u8g2_t *u8g2,
-//    const DisplayState *state) {
-//	// song duration bar
-//	u8g2_DrawRFrame(&u8g2, 70, 129, 260, 8, 3);
-//	// song progress bar
-//	u8g2_DrawRBox(&u8g2, 70, 129, 72, 8, 3);
-//}
 
 static void DrawProgressBar(
     u8g2_t *u8g2,
@@ -324,15 +314,6 @@ static void DrawProgressBar(
 }
 
 
-//static void DrawVolumeControls(
-//    u8g2_t *u8g2,
-//    const DisplayState *state) {
-//	// volume bar
-//	u8g2_DrawRFrame(&u8g2, 383, 60, 7, 112, 3);
-//	// current volume
-//	u8g2_DrawRBox(&u8g2, 383, 143, 7, 29, 3);
-//}
-
 static void DrawVolumeControls(
     u8g2_t *u8g2,
     const DisplayState *state)
@@ -342,7 +323,7 @@ static void DrawVolumeControls(
     #define VOLUME_WIDTH   7
     #define VOLUME_HEIGHT  112
 
-    #define VOLUME_MAX     21
+    #define VOLUME_MAX     32
 
     // Draw the outline.
     u8g2_DrawFrame(
@@ -371,6 +352,7 @@ static void DrawVolumeControls(
         u8g2_DrawBox(u8g2, VOLUME_X, fill_y, VOLUME_WIDTH, fill_height);
     }
 }
+
 
 /*
  * menu GUI
@@ -461,6 +443,7 @@ static void DrawMenu(u8g2_t *u8g2, const DisplayState *state)
         );
     }
 }
+
 
 
 /*
